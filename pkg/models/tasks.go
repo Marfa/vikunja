@@ -1142,6 +1142,7 @@ func createTasks(s *xorm.Session, projectID int64, tasks []*Task, a web.Auth, up
 
 		t.HexColor = utils.NormalizeHex(t.HexColor)
 		snapTaskDatesToWeekdays(t)
+		snapTaskDatesToMonthDays(t)
 
 		_, err = s.Insert(t)
 		if err != nil {
@@ -1692,6 +1693,8 @@ func (t *Task) updateSingleTask(s *xorm.Session, a web.Auth, fields []string) (e
 
 	// Weekday repeat: keep due/start/end off weekends so Upcoming doesn't park them on Sat/Sun.
 	snapTaskDatesToWeekdays(&ot)
+	// Month-day repeat: keep due/start/end on a selected day of month.
+	snapTaskDatesToMonthDays(&ot)
 
 	_, err = s.ID(t.ID).
 		Cols(colsToUpdate...).
@@ -2023,6 +2026,40 @@ func snapTaskDatesToWeekdays(t *Task) {
 	for _, r := range t.Reminders {
 		if r != nil && !r.Reminder.IsZero() {
 			r.Reminder = snapToWeekday(r.Reminder)
+		}
+	}
+}
+
+// snapToMonthDay keeps t when its day-of-month is in days; otherwise advances to the next listed day.
+func snapToMonthDay(t time.Time, days []int) time.Time {
+	if t.IsZero() {
+		return t
+	}
+	days, err := normalizeRepeatMonthDays(days)
+	if err != nil || len(days) == 0 {
+		return t
+	}
+	day := t.Day()
+	for _, d := range days {
+		if d == day {
+			return t
+		}
+	}
+	return nextMonthDayOccurrence(t, days)
+}
+
+// snapTaskDatesToMonthDays keeps month-day-repeat tasks on a selected day of month in list views.
+func snapTaskDatesToMonthDays(t *Task) {
+	if t == nil || t.RepeatMode != TaskRepeatModeMonthDays {
+		return
+	}
+	days := []int(t.RepeatMonthDays)
+	t.DueDate = snapToMonthDay(t.DueDate, days)
+	t.StartDate = snapToMonthDay(t.StartDate, days)
+	t.EndDate = snapToMonthDay(t.EndDate, days)
+	for _, r := range t.Reminders {
+		if r != nil && !r.Reminder.IsZero() {
+			r.Reminder = snapToMonthDay(r.Reminder, days)
 		}
 	}
 }
