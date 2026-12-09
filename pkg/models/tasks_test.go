@@ -1033,6 +1033,57 @@ func TestUpdateDone(t *testing.T) {
 			snapTaskDatesToWeekdays(task)
 			assert.Equal(t, sat, task.DueDate)
 		})
+		t.Run("snap due to next month day for month-days mode", func(t *testing.T) {
+			loc := config.GetTimeZone()
+			dec9 := time.Date(2026, time.December, 9, 12, 0, 0, 0, loc)
+			task := &Task{
+				RepeatMode:      TaskRepeatModeMonthDays,
+				RepeatMonthDays: RepeatMonthDayList{10},
+				DueDate:         dec9,
+			}
+			snapTaskDatesToMonthDays(task)
+			assert.Equal(t, time.December, task.DueDate.Month())
+			assert.Equal(t, 10, task.DueDate.Day())
+			assert.Equal(t, 12, task.DueDate.Hour())
+
+			dec10 := time.Date(2026, time.December, 10, 9, 30, 0, 0, loc)
+			task = &Task{
+				RepeatMode:      TaskRepeatModeMonthDays,
+				RepeatMonthDays: RepeatMonthDayList{10},
+				DueDate:         dec10,
+			}
+			snapTaskDatesToMonthDays(task)
+			assert.Equal(t, dec10, task.DueDate)
+
+			dec11 := time.Date(2026, time.December, 11, 8, 0, 0, 0, loc)
+			task = &Task{
+				RepeatMode:      TaskRepeatModeMonthDays,
+				RepeatMonthDays: RepeatMonthDayList{10},
+				DueDate:         dec11,
+			}
+			snapTaskDatesToMonthDays(task)
+			assert.Equal(t, time.January, task.DueDate.Month())
+			assert.Equal(t, 2027, task.DueDate.Year())
+			assert.Equal(t, 10, task.DueDate.Day())
+
+			feb15 := time.Date(2026, time.February, 15, 8, 0, 0, 0, loc)
+			task = &Task{
+				RepeatMode:      TaskRepeatModeMonthDays,
+				RepeatMonthDays: RepeatMonthDayList{31},
+				DueDate:         feb15,
+			}
+			snapTaskDatesToMonthDays(task)
+			assert.Equal(t, time.March, task.DueDate.Month())
+			assert.Equal(t, 31, task.DueDate.Day())
+
+			task = &Task{
+				RepeatMode:      TaskRepeatModeDefault,
+				RepeatMonthDays: RepeatMonthDayList{10},
+				DueDate:         dec9,
+			}
+			snapTaskDatesToMonthDays(task)
+			assert.Equal(t, dec9, task.DueDate)
+		})
 		t.Run("repeat from current date", func(t *testing.T) {
 			t.Run("due date", func(t *testing.T) {
 				oldTask := &Task{

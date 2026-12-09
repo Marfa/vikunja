@@ -704,6 +704,7 @@ import {TASK_REPEAT_MODES} from '@/types/IRepeatMode'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 import {playPopSound} from '@/helpers/playPop'
 import {snapToWeekday} from '@/helpers/time/snapToWeekday'
+import {snapToMonthDays} from '@/helpers/time/snapToMonthDays'
 
 import {useTaskStore} from '@/stores/tasks'
 import {useKanbanStore} from '@/stores/kanban'
@@ -1177,6 +1178,13 @@ async function handleRepeatAfterUpdate(updated: {repeatMode: number, repeatAfter
 		task.value.dueDate = snapToWeekday(task.value.dueDate)
 		task.value.startDate = snapToWeekday(task.value.startDate)
 		task.value.endDate = snapToWeekday(task.value.endDate)
+	}
+
+	if (mode === TASK_REPEAT_MODES.REPEAT_MODE_MONTH_DAYS) {
+		const days = task.value.repeatMonthDays
+		task.value.dueDate = snapToMonthDays(task.value.dueDate, days)
+		task.value.startDate = snapToMonthDays(task.value.startDate, days)
+		task.value.endDate = snapToMonthDays(task.value.endDate, days)
 	}
 
 	await saveTask()
