@@ -41,5 +41,7 @@ overrides:
   '@vitest/mocker': 4.1.12
   # histoire → vite-node@3 pulls vite 7.x; keep 7-line patched without jumping to brand-new 8.3.x
   vite@7: 7.3.7
+  # Dependabot: css-what <8.1.0 re-emits structural delimiters (CSS injection in consumers)
+  css-what: 8.1.0
 publicHoistPattern:
   - '*eslint*'

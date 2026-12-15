@@ -208,6 +208,7 @@ const project = computed(() => baseStore.currentProject)
 const todoistGroups = computed(() => groupTasksByDueDay(tasks.value, {
 	fillRange: null,
 	includeNoDate: true,
+	overdueDueOrder: sortByParam.value.due_date === 'desc' ? 'desc' : 'asc',
 }))
 
 const canWrite = computed(() => {

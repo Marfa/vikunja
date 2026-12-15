@@ -32,11 +32,45 @@ export function sortTasksWithinDay(tasks: ITask[]): ITask[] {
 	})
 }
 
+function dueTime(task: ITask): number {
+	if (!task.dueDate || +task.dueDate <= 0) {
+		return 0
+	}
+	const due = resolveDateOnlyDue(task.dueDate)
+	const t = +due
+	return Number.isFinite(t) ? t : 0
+}
+
+/**
+ * Overdue spans many calendar days — sort by due date first (oldest overdue
+ * first), then the same within-day tie-breakers. Sorting only by priority made
+ * months jump around when the user sorted the list by date.
+ */
+export function sortOverdueTasks(tasks: ITask[], order: 'asc' | 'desc' = 'asc'): ITask[] {
+	return [...tasks].sort((a, b) => {
+		const byDue = order === 'asc'
+			? dueTime(a) - dueTime(b)
+			: dueTime(b) - dueTime(a)
+		if (byDue !== 0) {
+			return byDue
+		}
+		const byPriority = (b.priority ?? 0) - (a.priority ?? 0)
+		if (byPriority !== 0) {
+			return byPriority
+		}
+		return createdTime(a) - createdTime(b)
+	})
+}
+
 function dayLabel(date: dayjs.Dayjs): string {
 	const t = i18n.global.t
 	const today = dayjs().startOf('day')
 	const target = date.startOf('day')
-	const datePart = formatDate(target.toDate(), 'MMM D')
+	// Omit year only for the current calendar year — otherwise Feb 2028 after
+	// Mar 2027 looks like the list ignored date sort.
+	const datePart = target.year() === today.year()
+		? formatDate(target.toDate(), 'MMM D')
+		: formatDate(target.toDate(), 'MMM D, YYYY')
 	const weekday = formatDate(target.toDate(), 'dddd')
 
 	if (target.isSame(today, 'day')) {
@@ -58,6 +92,8 @@ export function groupTasksByDueDay(
 	options: {
 		fillRange?: {from: Date | string, to: Date | string} | null,
 		includeNoDate?: boolean,
+		/** Due-date direction for the overdue bucket. Default oldest-first. */
+		overdueDueOrder?: 'asc' | 'desc',
 	} = {},
 ): TodoistDayGroup[] {
 	const t = i18n.global.t
@@ -94,7 +130,7 @@ export function groupTasksByDueDay(
 			domId: 'todoist-day-overdue',
 			label: t('task.show.overdueGroup'),
 			dueDate: null,
-			tasks: sortTasksWithinDay(overdue),
+			tasks: sortOverdueTasks(overdue, options.overdueDueOrder ?? 'asc'),
 		})
 	}
 
