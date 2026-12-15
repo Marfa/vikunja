@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
-import {groupTasksByDueDay, sortTasksWithinDay} from './todoistTaskGroups'
+import {groupTasksByDueDay, sortOverdueTasks, sortTasksWithinDay} from './todoistTaskGroups'
 import type {ITask} from '@/modelTypes/ITask'
 
 vi.mock('@/i18n', () => ({
@@ -15,6 +15,9 @@ vi.mock('@/helpers/time/formatDate', () => ({
 	formatDate: (date: Date, f: string) => {
 		if (f === 'MMM D') {
 			return `${date.getMonth() + 1}/${date.getDate()}`
+		}
+		if (f === 'MMM D, YYYY') {
+			return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`
 		}
 		return 'weekday'
 	},
@@ -55,6 +58,44 @@ describe('groupTasksByDueDay', () => {
 		expect(groups).toHaveLength(1)
 		expect(groups[0].tasks.map(t => t.id)).toEqual([3, 2, 4, 1])
 	})
+
+	it('sorts overdue by due date, not only priority', () => {
+		const groups = groupTasksByDueDay([
+			taskWithDue(1, new Date(2026, 1, 26), {priority: 5}),
+			taskWithDue(2, new Date(2026, 2, 2), {priority: 4}),
+			taskWithDue(3, new Date(2026, 2, 8), {priority: 4}),
+			taskWithDue(4, new Date(2026, 1, 10), {priority: 3}),
+		], {fillRange: null})
+
+		expect(groups).toHaveLength(1)
+		expect(groups[0].key).toBe('overdue')
+		expect(groups[0].tasks.map(t => t.id)).toEqual([4, 1, 2, 3])
+	})
+
+	it('respects overdueDueOrder desc', () => {
+		const groups = groupTasksByDueDay([
+			taskWithDue(1, new Date(2026, 1, 10), {priority: 1}),
+			taskWithDue(2, new Date(2026, 2, 8), {priority: 5}),
+		], {fillRange: null, overdueDueOrder: 'desc'})
+
+		expect(groups[0].tasks.map(t => t.id)).toEqual([2, 1])
+	})
+
+	it('includes year in day labels outside the current year', () => {
+		const groups = groupTasksByDueDay([
+			taskWithDue(1, new Date(2027, 1, 26)),
+			taskWithDue(2, new Date(2027, 2, 2)),
+			taskWithDue(3, new Date(2028, 1, 10)),
+		], {fillRange: null})
+
+		expect(groups.map(g => g.key)).toEqual([
+			'2027-02-26',
+			'2027-03-02',
+			'2028-02-10',
+		])
+		expect(groups[0].label).toContain('2/26/2027')
+		expect(groups[2].label).toContain('2/10/2028')
+	})
 })
 
 describe('sortTasksWithinDay', () => {
@@ -65,5 +106,16 @@ describe('sortTasksWithinDay', () => {
 			{id: 3, priority: 4, created: new Date('2026-01-01')} as ITask,
 		])
 		expect(sorted.map(t => t.id)).toEqual([3, 2, 1])
+	})
+})
+
+describe('sortOverdueTasks', () => {
+	it('orders by due date asc before priority', () => {
+		const sorted = sortOverdueTasks([
+			taskWithDue(1, new Date(2026, 1, 26), {priority: 5}),
+			taskWithDue(2, new Date(2026, 2, 2), {priority: 4}),
+			taskWithDue(3, new Date(2026, 1, 10), {priority: 3}),
+		])
+		expect(sorted.map(t => t.id)).toEqual([3, 1, 2])
 	})
 })
